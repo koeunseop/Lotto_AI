@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-모바일 엔진 (PC 21.13 의 번호 선정 로직을 그대로 옮긴 것: 엑셀/화면 코드 제외)
+모바일 엔진 (PC 대결 v1.1 의 번호 선정 로직을 그대로 옮긴 것: 엑셀/화면 코드 제외)
 브라우저(Pyodide) 안에서 실행되며 app.js 가 아래 함수를 호출한다. (build_mobile_engine.py 로 만든 파일: 직접 고치지 않는다)
 """
 import itertools
@@ -128,9 +128,53 @@ def random_sets(t: int) -> List[List[int]]:
     return [sorted(int(n) + 1 for n in rng.choice(45, size=6, replace=False)) for _ in range(5)]
 
 
+def rest_sets(t: int, model_sets: List[List[int]], tries: int = 4000) -> List[List[int]]:
+    """대항 5세트: 모델 5세트가 쓰지 않은 번호로만, 모델과 같은 구조 제외 조건(shape_ok)을 통과한 조합.
+    세트마다 무작위 후보 조합을 tries개 뽑아 조건을 통과한 것 중 아직 쓰지 않은 번호가 가장 많은 조합을 고른다.
+    같은 세트는 두 번 쓰지 않는다. 학습 회차 수 t 에 대해 항상 같은 결과."""
+    used = set().union(*(set(m) for m in model_sets))
+    rest = np.array([n for n in range(1, 46) if n not in used], dtype=np.int16)
+    rng = np.random.default_rng(RANDOM_SEED_BASE + t)
+    if len(rest) < 6:
+        raise ValueError("대항 세트를 만들 번호가 6개보다 적습니다.")
+    cand = np.sort(np.stack([rng.choice(rest, 6, replace=False) for _ in range(tries)]), axis=1)
+    cand = cand[shape_ok(cand)]
+    if len(cand) == 0:
+        raise ValueError("구조 조건을 통과하는 대항 조합이 없습니다.")
+    out: List[List[int]] = []
+    seen: Set[int] = set()
+    for _ in range(5):
+        new = np.array([len(set(c.tolist()) - seen) for c in cand])
+        pick = [int(v) for v in cand[0]]
+        for i in np.argsort(-new, kind="stable"):
+            pick = [int(v) for v in cand[i]]
+            if pick not in out:
+                break
+        out.append(pick)
+        seen |= set(pick)
+    return out
+
+
 def match_counts(sets: List[List[int]], actual: List[int]) -> List[int]:
     win = set(actual)
     return [len(win & set(s)) for s in sets]
+
+
+def prize_counts(nums: List[int], past: List[List[int]], bonus: List[int]) -> List[int]:
+    """이 6개 번호가 지난 모든 회차에서 1~5등(6개 / 5개+보너스 / 5개 / 4개 / 3개 일치)에 해당했을 횟수"""
+    cnt = [0] * 5
+    mine = set(nums)
+    for d, b in zip(past, bonus):
+        m = len(mine & set(d))
+        if m == 6:
+            cnt[0] += 1
+        elif m == 5:
+            cnt[1 if b in mine else 2] += 1
+        elif m == 4:
+            cnt[3] += 1
+        elif m == 3:
+            cnt[4] += 1
+    return cnt
 
 
 
@@ -347,9 +391,10 @@ class LottoEngine:
         return sets
 
     def analyze(self, progress_cb: Optional[Callable[[int], None]] = None) -> Dict[str, Any]:
-        """다음 회차의 모델별 5세트와 무작위 기준 5세트"""
+        """다음 회차의 모델별 5세트와 대항 5세트"""
         T = len(self.past_data)
-        return {"sets": self.sets_at(T, progress_cb), "random": random_sets(T), "pool": self.pool_at(T), "t": T,
+        sets = self.sets_at(T, progress_cb)
+        return {"sets": sets, "random": rest_sets(T, [x["nums"] for x in sets]), "pool": self.pool_at(T), "t": T,
                 "round": self.rounds[-1] + 1}
 
 
@@ -368,7 +413,7 @@ def load(rows_json: str) -> int:
 
 
 def recommend(cb: Optional[Callable[[int], None]] = None) -> str:
-    """다음 회차의 모델별 5세트 + 무작위 기준 5세트 + 풀"""
+    """다음 회차의 모델별 5세트 + 대항 5세트 + 풀"""
     assert _eng is not None
     res = _eng.analyze(cb)
     return json.dumps({"round": res["round"], "t": res["t"], "sets": res["sets"], "random": res["random"], "pool": res["pool"]}, ensure_ascii=False)
@@ -380,4 +425,4 @@ def rewind_step(t: int, cb: Optional[Callable[[int], None]] = None) -> str:
     sets = [s["nums"] for s in _eng.sets_at(t, cb)]
     actual = _eng.past_data[t]
     return json.dumps({"round": _eng.rounds[t], "actual": actual, "ai": match_counts(sets, actual),
-                       "rand": match_counts(random_sets(t), actual)}, ensure_ascii=False)
+                       "rand": match_counts(rest_sets(t, sets), actual)}, ensure_ascii=False)

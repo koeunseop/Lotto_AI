@@ -2,7 +2,7 @@
 /* LOTTO AI 모바일: 화면·저장·채점은 여기서, 번호 선정(파이썬 엔진)은 worker.js 에서 한다 */
 
 const STORE_KEY = 'lotto.state.v1';
-const RULE = '21.12';                        // 번호 선정 규칙 버전: 다른 규칙의 기록은 성적에 섞지 않는다
+const RULE = 'duel-1.1';                        // 번호 선정 규칙 버전: 다른 규칙의 기록은 성적에 섞지 않는다
 const EXPECTED = 0.8;                       // 무작위 세트 1개의 기대 일치 개수
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -135,15 +135,15 @@ function summary(rows) {
   const lose = ai.filter((a, i) => a < rd[i] - 1e-9).length;
   const hit3 = rows.reduce((s, r) => s + r.ai.filter((m) => m >= 3).length, 0);
   const hit3r = rows.reduce((s, r) => s + r.rand.filter((m) => m >= 3).length, 0);
-  return `모델별 5세트 ${rows.length}회 · 세트당 평균 일치 ${mean(ai).toFixed(2)}개 (같은 회차 무작위 ${mean(rd).toFixed(2)}개)\n` +
-    `회차별 무작위와 비교 ${win}승 ${rows.length - win - lose}무 ${lose}패\n` +
-    `3개 이상 맞힌 세트 ${hit3}개 (무작위 ${hit3r}개)\n` +
-    `무작위 5세트의 기대 평균은 세트당 ${EXPECTED.toFixed(2)}개입니다. 회차가 적으면 승패 차이는 우연일 수 있습니다(대략 50회 이상 쌓여야 가릴 수 있습니다).`;
+  return `모델별 5세트 ${rows.length}회 · 세트당 평균 일치 ${mean(ai).toFixed(2)}개 (같은 회차 대항 ${mean(rd).toFixed(2)}개)\n` +
+    `회차별 대항과 비교 ${win}승 ${rows.length - win - lose}무 ${lose}패\n` +
+    `3개 이상 맞힌 세트 ${hit3}개 (대항 ${hit3r}개)\n` +
+    `모델·대항 모두 기대 평균은 세트당 ${EXPECTED.toFixed(2)}개입니다. 회차가 적으면 승패 차이는 우연일 수 있습니다(대략 50회 이상 쌓여야 가릴 수 있습니다).`;
 }
 
 const sd = (a) => { if (a.length < 2) return 0; const m = mean(a); return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / (a.length - 1)); };
 
-/* 모델 5개 + 무작위(5세트 평균)의 누적 순위표: 평균이 같으면 공동 순위, 이긴 주는 그 회차 무작위 5세트 평균보다 많이 맞힌 주 */
+/* 모델 5개 + 대항(5세트 평균)의 누적 순위표: 평균이 같으면 공동 순위, 이긴 주는 그 회차 대항 5세트 평균보다 많이 맞힌 주 */
 function league(rows, names) {
   const rm = rows.map((r) => mean(r.rand));
   const out = names.map((name, j) => {
@@ -152,7 +152,7 @@ function league(rows, names) {
     a.forEach((x, i) => { if (x > rm[i] + 1e-9) { wins++; run++; best = Math.max(best, run); } else run = 0; });
     return { name, mean: mean(a), se: sd(a) / Math.sqrt(a.length), hit3: a.filter((x) => x >= 3).length, wins, cur: run, best };
   });
-  out.push({ name: '무작위(5세트 평균)', mean: mean(rm), se: sd(rm) / Math.sqrt(rm.length), hit3: null, wins: null, cur: null, best: null, rand: true });
+  out.push({ name: '대항(5세트 평균)', mean: mean(rm), se: sd(rm) / Math.sqrt(rm.length), hit3: null, wins: null, cur: null, best: null, rand: true });
   out.sort((x, y) => y.mean - x.mean);
   out.forEach((g) => { g.rank = 1 + out.filter((h) => h.mean > g.mean + 1e-9).length; });
   return out;
@@ -170,9 +170,9 @@ function leagueHtml(rows) {
       : `모델 사이의 순위 차이(${spread.toFixed(2)}개)가 오차 범위를 넘습니다.`;
   const tr = lg.map((g) => `<tr><td>${g.rank}위</td><td style="text-align:left">${esc(g.name)}</td><td>${g.mean.toFixed(2)}<span class="muted"> ±${g.se.toFixed(2)}</span></td>` +
     `<td>${g.rand ? '-' : g.hit3}</td><td>${g.rand ? '-' : g.wins}</td><td>${g.rand ? '-' : g.cur + '/' + g.best}</td></tr>`).join('');
-  return `<h2 style="margin-top:12px">모델 순위표</h2><div class="muted">모델 5개끼리 경쟁하고 무작위는 5세트 평균으로 함께 비교합니다. 기대 일치는 세트당 ${EXPECTED.toFixed(2)}개입니다.</div>
+  return `<h2 style="margin-top:12px">모델 순위표</h2><div class="muted">모델 5개끼리 경쟁하고 대항은 5세트 평균으로 함께 비교합니다. 기대 일치는 세트당 ${EXPECTED.toFixed(2)}개입니다.</div>
     <table><tr><th>순위</th><th>참가자</th><th>평균(±오차)</th><th>3개↑</th><th>이긴 주</th><th>연승(현재/최장)</th></tr>${tr}</table>
-    <div class="muted" style="margin-top:4px">${note} (이긴 주 = 그 회차 무작위 5세트 평균보다 많이 맞힌 주)</div>`;
+    <div class="muted" style="margin-top:4px">${note} (이긴 주 = 그 회차 대항 5세트 평균보다 많이 맞힌 주)</div>`;
 }
 
 function weeklyLine(rows) {
@@ -183,7 +183,7 @@ function weeklyLine(rows) {
   const a = mean(r.ai), b = mean(r.rand);
   const res = a > b + 1e-9 ? '승' : a < b - 1e-9 ? '패' : '무';
   const who = top.length === names.length ? `모든 모델 ${best}개 일치` : `가장 많이 맞힌 모델 ${top.join(', ')} (${best}개 일치)`;
-  return `${r.round}회 결과: ${who} · 모델 평균 ${a.toFixed(1)}개 / 무작위 ${b.toFixed(1)}개 (${res})`;
+  return `${r.round}회 결과: ${who} · 모델 평균 ${a.toFixed(1)}개 / 대항 ${b.toFixed(1)}개 (${res})`;
 }
 
 function resultCell(a, r) { return a > r + 1e-9 ? ['승', 'win'] : a < r - 1e-9 ? ['패', 'lose'] : ['무', '']; }
@@ -202,10 +202,10 @@ function scoreTable(rows, withDetail) {
     h += `<details><summary>${head}</summary>
       <div class="muted">당첨번호</div>${balls(r.actual)}
       <div class="muted">모델별 5세트</div>${block(r.rec.sets, r.ai, aiNames)}
-      <div class="muted">무작위</div>${block(r.rec.random, r.rand, r.rand.map((_, i) => `무작위 ${i + 1}`))}
+      <div class="muted">대항 5세트</div>${block(r.rec.random, r.rand, r.rand.map((_, i) => `대항 ${i + 1}`))}
     </details>`;
   }
-  return '<table><tr><th style="width:25%">회차</th><th style="width:25%">모델별</th><th style="width:25%">무작위</th><th style="width:25%">결과</th></tr></table>' + h;
+  return '<table><tr><th style="width:25%">회차</th><th style="width:25%">모델별</th><th style="width:25%">대항</th><th style="width:25%">결과</th></tr></table>' + h;
 }
 
 /* ---------------------------------------------------------------- 화면 */
@@ -223,13 +223,13 @@ function renderResult(round, detail, sets, random, note, pool) {
     const prob = d.metric && d.metric.length ? `<div class="prob">${esc(d.mt)}: ${d.metric.map((m) => `${m[0]} ${esc(m[1])}`).join(' · ')}</div>` : '';
     return `<div class="set"><div class="ttl">[SET ${i + 1}] ${esc(d.title)}</div>${balls(nums)}${prizeHtml(nums)}<div class="rule">${esc(d.rule)}</div>${prob}</div>`;
   }).join('');
-  const rdHtml = random.map((nums, i) => `<div class="set"><div class="ttl">[SET ${i + 1}] 무작위 ${i + 1}</div>${balls(nums)}${prizeHtml(nums)}</div>`).join('');
+  const rdHtml = random.map((nums, i) => `<div class="set"><div class="ttl">[SET ${i + 1}] 대항 ${i + 1}</div>${balls(nums)}${prizeHtml(nums)}</div>`).join('');
   const both = used.filter((n) => usedR.includes(n));
   $('#result').innerHTML =
     `<div class="card"><h2>${round}회 모델별 5세트</h2><div class="muted">${esc(note)}</div>${aiHtml}
        <div class="used">사용 번호 ${used.length}개: ${used.join(', ')}</div>
        ${pool && pool.length ? `<div class="muted" style="margin-top:4px">풀 ${pool.length}개 (최근 52회 최빈수): 풀에서 빠진 번호 ${Array.from({ length: 45 }, (_, i) => i + 1).filter((n) => !pool.includes(n)).join(', ')}</div>` : ''}</div>
-     <div class="card"><h2>${round}회 무작위 기준</h2><div class="muted">조건 없는 순수 무작위 5세트</div>${rdHtml}
+     <div class="card"><h2>${round}회 대항 5세트</h2><div class="muted">모델이 안 쓴 번호로만, 같은 제외 조건</div>${rdHtml}
        <div class="used">사용 번호 ${usedR.length}개: ${usedR.join(', ')}</div></div>
      <div class="muted" style="margin:0 4px 12px">둘 다 사용한 번호 ${both.length}개: ${both.join(', ') || '없음'}</div>`;
 }
@@ -290,7 +290,7 @@ async function recommend() {
     const detail = res.sets.map((s) => ({ title: s.title, rule: s.rule, mt: s.metric_title, metric: s.metric }));
     records[res.round] = { sets: res.sets.map((s) => s.nums), random: res.random, detail, pool: res.pool, rule: RULE };
     persist();
-    renderResult(res.round, detail, records[res.round].sets, res.random, `직전 회차 번호는 우연으로 포함 · 무작위 기준과 함께 기록됨 (${((Date.now() - t0) / 1000).toFixed(0)}초)`, res.pool);
+    renderResult(res.round, detail, records[res.round].sets, res.random, `직전 회차 번호는 우연으로 포함 · 대항 5세트와 함께 기록됨 (${((Date.now() - t0) / 1000).toFixed(0)}초)`, res.pool);
     renderScore();
     $('#status').style.color = 'var(--green)';
     $('#status').textContent = `${res.round}회 추천 완료`;
