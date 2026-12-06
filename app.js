@@ -138,7 +138,7 @@ function summary(rows) {
   return `모델별 5세트 ${rows.length}회 · 세트당 평균 일치 ${mean(ai).toFixed(2)}개 (같은 회차 대항 ${mean(rd).toFixed(2)}개)\n` +
     `회차별 대항과 비교 ${win}승 ${rows.length - win - lose}무 ${lose}패\n` +
     `3개 이상 맞힌 세트 ${hit3}개 (대항 ${hit3r}개)\n` +
-    `모델·대항 모두 기대 평균은 세트당 ${EXPECTED.toFixed(2)}개입니다. 회차가 적으면 승패 차이는 우연일 수 있습니다(대략 50회 이상 쌓여야 가릴 수 있습니다).`;
+    `기록이 쌓일수록 순위가 선명해집니다. 연승에 도전해 보세요!`;
 }
 
 const sd = (a) => { if (a.length < 2) return 0; const m = mean(a); return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / (a.length - 1)); };
@@ -166,11 +166,11 @@ function leagueHtml(rows) {
   const spread = Math.max(...models.map((g) => g.mean)) - Math.min(...models.map((g) => g.mean));
   const maxSe = Math.max(...models.map((g) => g.se));
   const note = rows.length < 2 ? '회차가 적어 아직 우열을 가릴 수 없습니다.'
-    : spread < 2 * maxSe ? `모델 사이의 순위 차이(${spread.toFixed(2)}개)가 오차 범위 안입니다. 아직 우열을 가릴 수 없습니다.`
+    : spread < 2 * maxSe ? `모델 사이의 순위 차이(${spread.toFixed(2)}개)가 오차 범위 안입니다. 아직 승부는 알 수 없으니 기록을 더 쌓아 보세요!`
       : `모델 사이의 순위 차이(${spread.toFixed(2)}개)가 오차 범위를 넘습니다.`;
   const tr = lg.map((g) => `<tr><td>${g.rank}위</td><td style="text-align:left">${esc(g.name)}</td><td>${g.mean.toFixed(2)}<span class="muted"> ±${g.se.toFixed(2)}</span></td>` +
     `<td>${g.rand ? '-' : g.hit3}</td><td>${g.rand ? '-' : g.wins}</td><td>${g.rand ? '-' : g.cur + '/' + g.best}</td></tr>`).join('');
-  return `<h2 style="margin-top:12px">모델 순위표</h2><div class="muted">모델 5개끼리 경쟁하고 대항은 5세트 평균으로 함께 비교합니다. 기대 일치는 세트당 ${EXPECTED.toFixed(2)}개입니다.</div>
+  return `<h2 style="margin-top:12px">모델 순위표</h2><div class="muted">모델 5개끼리 경쟁하고 대항은 5세트 평균으로 함께 비교합니다.</div>
     <table><tr><th>순위</th><th>참가자</th><th>평균(±오차)</th><th>3개↑</th><th>이긴 주</th><th>연승(현재/최장)</th></tr>${tr}</table>
     <div class="muted" style="margin-top:4px">${note} (이긴 주 = 그 회차 대항 5세트 평균보다 많이 맞힌 주)</div>`;
 }
