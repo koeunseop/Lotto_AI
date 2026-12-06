@@ -229,7 +229,7 @@ function renderResult(round, detail, sets, random, note, pool) {
     `<div class="card"><h2>${round}회 모델별 5세트</h2><div class="muted">${esc(note)}</div>${aiHtml}
        <div class="used">사용 번호 ${used.length}개: ${used.join(', ')}</div>
        ${pool && pool.length ? `<div class="muted" style="margin-top:4px">풀 ${pool.length}개 (최근 52회 최빈수): 풀에서 빠진 번호 ${Array.from({ length: 45 }, (_, i) => i + 1).filter((n) => !pool.includes(n)).join(', ')}</div>` : ''}</div>
-     <div class="card"><h2>${round}회 대항 5세트</h2><div class="muted">모델이 안 쓴 번호로만, 같은 제외 조건</div>${rdHtml}
+     <div class="card"><h2>${round}회 대항 5세트</h2><div class="muted">모델에 맞서는 번호, 같은 제외 조건</div>${rdHtml}
        <div class="used">사용 번호 ${usedR.length}개: ${usedR.join(', ')}</div></div>
      <div class="muted" style="margin:0 4px 12px">둘 다 사용한 번호 ${both.length}개: ${both.join(', ') || '없음'}</div>`;
 }
