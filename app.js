@@ -183,7 +183,7 @@ function weeklyLine(rows) {
   const a = mean(r.ai), b = mean(r.rand);
   const res = a > b + 1e-9 ? '승' : a < b - 1e-9 ? '패' : '무';
   const who = top.length === names.length ? `모든 모델 ${best}개 일치` : `가장 많이 맞힌 모델 ${top.join(', ')} (${best}개 일치)`;
-  return `${r.round}회 결과: ${who} · 모델 평균 ${a.toFixed(1)}개 / 대항 ${b.toFixed(1)}개 (${res})`;
+  return `${r.round}회 결과: ${who} · 모델 평균 ${a.toFixed(1)}개 / 대항 ${b.toFixed(1)}개 (${{ 승: '승! 기분 좋은 한 주', 패: '아쉽지만 다음 주가 기다려져요', 무: '팽팽한 무승부' }[res]})`;
 }
 
 function resultCell(a, r) { return a > r + 1e-9 ? ['승', 'win'] : a < r - 1e-9 ? ['패', 'lose'] : ['무', '']; }
@@ -290,10 +290,10 @@ async function recommend() {
     const detail = res.sets.map((s) => ({ title: s.title, rule: s.rule, mt: s.metric_title, metric: s.metric }));
     records[res.round] = { sets: res.sets.map((s) => s.nums), random: res.random, detail, pool: res.pool, rule: RULE };
     persist();
-    renderResult(res.round, detail, records[res.round].sets, res.random, `직전 회차 번호는 우연으로 포함 · 대항 5세트와 함께 기록됨 (${((Date.now() - t0) / 1000).toFixed(0)}초)`, res.pool);
+    renderResult(res.round, detail, records[res.round].sets, res.random, `추첨까지 설레는 기다림을 즐기세요 · 대항 5세트와 함께 기록됨 (${((Date.now() - t0) / 1000).toFixed(0)}초)`, res.pool);
     renderScore();
     $('#status').style.color = 'var(--green)';
-    $('#status').textContent = `${res.round}회 추천 완료`;
+    $('#status').textContent = `${res.round}회 추천 완료 · 행운을 응원합니다!`;
   } catch (e) {
     $('#status').style.color = 'var(--red)';
     $('#status').textContent = `오류: ${e.message}`;
