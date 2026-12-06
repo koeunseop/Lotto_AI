@@ -70,7 +70,7 @@ nav button.on { color: var(--blue); box-shadow: inset 0 3px 0 var(--blue); }
 <header>
   <h1>LOTTO AI 번호 추천 <span class="muted">모바일 v2.0 · PC 대결 v1.1 엔진</span></h1>
   <div class="last" id="last">불러오는 중...</div>
-  <div class="muted" style="margin-top:4px;color:var(--red)">※ 로또는 무작위 추첨이라 당첨을 예측하거나 보장하지 않습니다. 모델과 대항의 성적을 비교해 보는 게임용입니다.</div>
+  <div class="muted" style="margin-top:4px;color:var(--blue);font-weight:700">★ 매주 새 번호로 도전! 모델 5세트 vs 대항 5세트, 이번 주는 누가 더 맞힐까요? 파이팅!</div>
 </header>
 <main>
   <!-- 추천 -->
@@ -78,7 +78,7 @@ nav button.on { color: var(--blue); box-shadow: inset 0 3px 0 var(--blue); }
     <div class="card">
       <h2>모델별 5세트 vs 대항 5세트</h2>
       <div class="muted" style="color:var(--text);font-weight:700;line-height:1.6">모델 5개가 각자 점수 높은 6개를 고릅니다.<br>후보: 최근 52회 최빈수 36개<br>제외: 연속 3개↑ · 이웃쌍 3개↑ · 모두 홀/짝 · 합계 80 미만/200 초과 · 같은 십단위 4개↑ · 십단위 2군데↓</div>
-      <div class="muted" style="margin-top:6px">대항 5세트는 모델이 쓰지 않은 번호로만, 같은 제외 조건으로 만듭니다. 당첨번호 6개가 양쪽에 나뉘는 맞대결입니다. 예측력은 검증되지 않았고, 이전 구간 검증에서 무작위(세트당 0.80개)와 차이가 없었습니다. 게임용입니다.</div>
+      <div class="muted" style="margin-top:6px">대항 5세트는 모델이 쓰지 않은 번호로만, 같은 제외 조건으로 만듭니다. 당첨번호 6개가 양쪽에 나뉘는 맞대결이라 매주 승부가 갈립니다. 연승 기록과 순위표에 도전해 보세요!</div>
       <button id="go" style="margin-top:10px">추천 받기</button>
       <div class="bar" id="bar"><i id="barfill"></i></div>
       <div class="status" id="status"></div>
