@@ -2,7 +2,7 @@
 /* LOTTO AI 모바일: 화면·저장·채점은 여기서, 번호 선정(파이썬 엔진)은 worker.js 에서 한다 */
 
 const STORE_KEY = 'lotto.state.v1';
-const RULE = 'duel-1.1';                        // 번호 선정 규칙 버전: 다른 규칙의 기록은 성적에 섞지 않는다
+const RULE = 'duel-1.2';                        // 번호 선정 규칙 버전: 다른 규칙의 기록은 성적에 섞지 않는다
 const EXPECTED = 0.8;                       // 무작위 세트 1개의 기대 일치 개수
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

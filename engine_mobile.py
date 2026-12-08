@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-모바일 엔진 (PC 대결 v1.1 의 번호 선정 로직을 그대로 옮긴 것: 엑셀/화면 코드 제외)
+모바일 엔진 (PC 대결 v1.2 의 번호 선정 로직을 그대로 옮긴 것: 엑셀/화면 코드 제외)
 브라우저(Pyodide) 안에서 실행되며 app.js 가 아래 함수를 호출한다. (build_mobile_engine.py 로 만든 파일: 직접 고치지 않는다)
 """
 import itertools
@@ -128,31 +128,28 @@ def random_sets(t: int) -> List[List[int]]:
     return [sorted(int(n) + 1 for n in rng.choice(45, size=6, replace=False)) for _ in range(5)]
 
 
-def rest_sets(t: int, model_sets: List[List[int]], tries: int = 4000) -> List[List[int]]:
+def rest_sets(t: int, model_sets: List[List[int]], tries: int = 20000) -> List[List[int]]:
     """대항 5세트: 모델 5세트가 쓰지 않은 번호로만, 모델과 같은 구조 제외 조건(shape_ok)을 통과한 조합.
-    세트마다 무작위 후보 조합을 tries개 뽑아 조건을 통과한 것 중 아직 쓰지 않은 번호가 가장 많은 조합을 고른다.
-    같은 세트는 두 번 쓰지 않는다. 학습 회차 수 t 에 대해 항상 같은 결과."""
+    남은 번호를 섞어 5세트에 한 장씩 모두 나누고(30개를 넘으면 앞의 30개), 빈칸은 남은 번호에서 무작위로 채운다.
+    5세트가 모두 조건을 통과하고 서로 다르면 확정, 아니면 다시 섞는다. 따라서 남은 번호가 30개 이하면 하나도 빠지지 않는다.
+    학습 회차 수 t 에 대해 항상 같은 결과."""
     used = set().union(*(set(m) for m in model_sets))
-    rest = np.array([n for n in range(1, 46) if n not in used], dtype=np.int16)
+    rest = [n for n in range(1, 46) if n not in used]
+    if len(rest) < 7:
+        raise ValueError("대항 세트를 만들 번호가 부족합니다.")
     rng = np.random.default_rng(RANDOM_SEED_BASE + t)
-    if len(rest) < 6:
-        raise ValueError("대항 세트를 만들 번호가 6개보다 적습니다.")
-    cand = np.sort(np.stack([rng.choice(rest, 6, replace=False) for _ in range(tries)]), axis=1)
-    cand = cand[shape_ok(cand)]
-    if len(cand) == 0:
-        raise ValueError("구조 조건을 통과하는 대항 조합이 없습니다.")
-    out: List[List[int]] = []
-    seen: Set[int] = set()
-    for _ in range(5):
-        new = np.array([len(set(c.tolist()) - seen) for c in cand])
-        pick = [int(v) for v in cand[0]]
-        for i in np.argsort(-new, kind="stable"):
-            pick = [int(v) for v in cand[i]]
-            if pick not in out:
-                break
-        out.append(pick)
-        seen |= set(pick)
-    return out
+    for _ in range(tries):
+        order = [int(n) for n in rng.permutation(rest)][:30]
+        sets = [order[i::5] for i in range(5)]
+        for st in sets:
+            if len(st) < 6:
+                others = [n for n in rest if n not in st]
+                st.extend(int(n) for n in rng.choice(others, 6 - len(st), replace=False))
+        arr = np.sort(np.array(sets, dtype=np.int16), axis=1)
+        out = [[int(v) for v in row] for row in arr]
+        if shape_ok(arr).all() and len({tuple(r) for r in out}) == 5:
+            return out
+    raise ValueError("구조 조건을 통과하는 대항 5세트를 만들지 못했습니다.")
 
 
 def match_counts(sets: List[List[int]], actual: List[int]) -> List[int]:
