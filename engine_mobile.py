@@ -157,6 +157,33 @@ def match_counts(sets: List[List[int]], actual: List[int]) -> List[int]:
     return [len(win & set(s)) for s in sets]
 
 
+def set_tiers(sets: List[List[int]], actual: List[int], bonus: int) -> List[int]:
+    """세트별 등급: 6개=7, 5개+보너스=6, 그 밖에는 일치 개수(0~5)"""
+    win = set(actual)
+    out = []
+    for s in sets:
+        m = len(win & set(s))
+        out.append(7 if m == 6 else 6 if m == 5 and bonus in s else m)
+    return out
+
+
+def judge(ai_tiers: List[int], rival_tiers: List[int]) -> int:
+    """승패: 가장 높은 등급의 세트부터 차례로 비교한다(같으면 다음으로 높은 세트). 모델 승 1 · 무 0 · 대항 승 -1.
+    즉 최고 일치가 높은 쪽, 같으면 그런 세트가 많은 쪽, 그것도 같으면 그다음으로 높은 일치를 같은 방식으로 본다."""
+    a, b = sorted(ai_tiers, reverse=True), sorted(rival_tiers, reverse=True)
+    return (a > b) - (a < b)
+
+
+def decided_by(ai_tiers: List[int], rival_tiers: List[int]) -> str:
+    """승패가 갈린 단계를 글로: '2개 맞힌 세트 모델 1 : 대항 2'"""
+    for level in range(7, 0, -1):
+        a, b = ai_tiers.count(level), rival_tiers.count(level)
+        if a != b:
+            name = "6개" if level == 7 else "5개+보너스" if level == 6 else f"{level}개"
+            return f"{name} 맞힌 세트 모델 {a} : 대항 {b}"
+    return "맞힌 세트 구성이 같음"
+
+
 def prize_counts(nums: List[int], past: List[List[int]], bonus: List[int]) -> List[int]:
     """이 6개 번호가 지난 모든 회차에서 1~5등(6개 / 5개+보너스 / 5개 / 4개 / 3개 일치)에 해당했을 횟수"""
     cnt = [0] * 5
@@ -421,5 +448,6 @@ def rewind_step(t: int, cb: Optional[Callable[[int], None]] = None) -> str:
     assert _eng is not None
     sets = [s["nums"] for s in _eng.sets_at(t, cb)]
     actual = _eng.past_data[t]
+    rival = rest_sets(t, sets)
     return json.dumps({"round": _eng.rounds[t], "actual": actual, "ai": match_counts(sets, actual),
-                       "rand": match_counts(rest_sets(t, sets), actual)}, ensure_ascii=False)
+                       "rand": match_counts(rival, actual), "ai_sets": sets, "rand_sets": rival}, ensure_ascii=False)

@@ -113,6 +113,29 @@ function prizeHtml(nums) {
 const matches = (sets, actual) => { const a = new Set(actual); return sets.map((s) => s.filter((n) => a.has(n)).length); };
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 
+/* 세트별 등급: 6개=7, 5개+보너스=6, 그 밖에는 일치 개수. d = [회차, 번호6개, 보너스] */
+function setTiers(sets, d) {
+  const win = new Set(d.slice(1, 7));
+  return sets.map((s) => { const m = s.filter((n) => win.has(n)).length; return m === 6 ? 7 : m === 5 && s.includes(d[7]) ? 6 : m; });
+}
+/* 승패: 가장 높은 등급의 세트부터 차례로 비교. 모델 승 1 · 무 0 · 대항 승 -1 */
+function judge(a, b) {
+  const x = a.slice().sort((p, q) => q - p), y = b.slice().sort((p, q) => q - p);
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] > y[i] ? 1 : -1;
+  return 0;
+}
+function decidedBy(a, b) {
+  for (let level = 7; level > 0; level--) {
+    const p = a.filter((t) => t === level).length, q = b.filter((t) => t === level).length;
+    if (p !== q) return `${level === 7 ? '6개' : level === 6 ? '5개+보너스' : level + '개'} 맞힌 세트 모델 ${p} : 대항 ${q}`;
+  }
+  return '맞힌 세트 구성이 같음';
+}
+function judged(aiSets, randSets, d) {
+  const aiTier = setTiers(aiSets, d), randTier = setTiers(randSets, d);
+  return { aiTier, randTier, win: judge(aiTier, randTier) };
+}
+
 function scoredRows() {
   const byRound = new Map(draws.map((d) => [d[0], d]));
   const rows = [];
@@ -122,7 +145,7 @@ function scoredRows() {
     const rec = records[key];
     if (rec.rule !== RULE) continue;
     const actual = d.slice(1, 7);
-    rows.push({ round: key, actual, ai: matches(rec.sets, actual), rand: matches(rec.random, actual), rec });
+    rows.push({ round: key, actual, ai: matches(rec.sets, actual), rand: matches(rec.random, actual), rec, ...judged(rec.sets, rec.random, d) });
   }
   return rows;
 }
@@ -131,8 +154,8 @@ function summary(rows) {
   if (!rows.length) return '';
   const ai = rows.map((r) => mean(r.ai));
   const rd = rows.map((r) => mean(r.rand));
-  const win = ai.filter((a, i) => a > rd[i] + 1e-9).length;
-  const lose = ai.filter((a, i) => a < rd[i] - 1e-9).length;
+  const win = rows.filter((r) => r.win > 0).length;
+  const lose = rows.filter((r) => r.win < 0).length;
   const hit3 = rows.reduce((s, r) => s + r.ai.filter((m) => m >= 3).length, 0);
   const hit3r = rows.reduce((s, r) => s + r.rand.filter((m) => m >= 3).length, 0);
   return `모델별 5세트 ${rows.length}회 · 세트당 평균 일치 ${mean(ai).toFixed(2)}개 (같은 회차 대항 ${mean(rd).toFixed(2)}개)\n` +
@@ -143,13 +166,13 @@ function summary(rows) {
 
 const sd = (a) => { if (a.length < 2) return 0; const m = mean(a); return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / (a.length - 1)); };
 
-/* 모델 5개 + 대항(5세트 평균)의 누적 순위표: 평균이 같으면 공동 순위, 이긴 주는 그 회차 대항 5세트 평균보다 많이 맞힌 주 */
+/* 모델 5개 + 대항(5세트 평균)의 누적 순위표: 평균이 같으면 공동 순위, 이긴 주는 그 모델의 세트가 대항 5세트의 최고보다 높았던 주 */
 function league(rows, names) {
   const rm = rows.map((r) => mean(r.rand));
   const out = names.map((name, j) => {
     const a = rows.map((r) => r.ai[j]);
     let run = 0, best = 0, wins = 0;
-    a.forEach((x, i) => { if (x > rm[i] + 1e-9) { wins++; run++; best = Math.max(best, run); } else run = 0; });
+    rows.forEach((r) => { if (r.aiTier[j] > Math.max(...r.randTier)) { wins++; run++; best = Math.max(best, run); } else run = 0; });
     return { name, mean: mean(a), se: sd(a) / Math.sqrt(a.length), hit3: a.filter((x) => x >= 3).length, wins, cur: run, best };
   });
   out.push({ name: '대항(5세트 평균)', mean: mean(rm), se: sd(rm) / Math.sqrt(rm.length), hit3: null, wins: null, cur: null, best: null, rand: true });
@@ -171,8 +194,8 @@ function leagueHtml(rows) {
   const tr = lg.map((g) => `<tr><td>${g.rank}위</td><td style="text-align:left">${esc(g.name)}</td><td>${g.mean.toFixed(2)}<span class="muted"> ±${g.se.toFixed(2)}</span></td>` +
     `<td>${g.rand ? '-' : g.hit3}</td><td>${g.rand ? '-' : g.wins}</td><td>${g.rand ? '-' : g.cur + '/' + g.best}</td></tr>`).join('');
   return `<h2 style="margin-top:12px">모델 순위표</h2><div class="muted">모델 5개끼리 경쟁하고 대항은 5세트 평균으로 함께 비교합니다.</div>
-    <table><tr><th>순위</th><th>참가자</th><th>평균(±오차)</th><th>3개↑</th><th>이긴 주</th><th>연승(현재/최장)</th></tr>${tr}</table>
-    <div class="muted" style="margin-top:4px">${note} (이긴 주 = 그 회차 대항 5세트 평균보다 많이 맞힌 주)</div>`;
+    <table><tr><th>순위</th><th>참가자</th><th>평균(±오차)</th><th>3개↑</th><th>대항 최고 넘은 주</th><th>연승(현재/최장)</th></tr>${tr}</table>
+    <div class="muted" style="margin-top:4px">${note} (승패는 가장 많이 맞힌 세트부터 차례로 비교합니다. 평균은 순위 참고용입니다)</div>`;
 }
 
 function weeklyLine(rows) {
@@ -180,19 +203,18 @@ function weeklyLine(rows) {
   const names = r.rec.detail.map((d) => d.title);
   const best = Math.max(...r.ai);
   const top = names.filter((_, i) => r.ai[i] === best);
-  const a = mean(r.ai), b = mean(r.rand);
-  const res = a > b + 1e-9 ? '승' : a < b - 1e-9 ? '패' : '무';
+  const res = r.win > 0 ? '승' : r.win < 0 ? '패' : '무';
   const who = top.length === names.length ? `모든 모델 ${best}개 일치` : `가장 많이 맞힌 모델 ${top.join(', ')} (${best}개 일치)`;
-  return `${r.round}회 결과: ${who} · 모델 평균 ${a.toFixed(1)}개 / 대항 ${b.toFixed(1)}개 (${{ 승: '승! 기분 좋은 한 주', 패: '아쉽지만 다음 주가 기다려져요', 무: '팽팽한 무승부' }[res]})`;
+  return `${r.round}회 결과: ${who} · ${decidedBy(r.aiTier, r.randTier)} (${{ 승: '승! 기분 좋은 한 주', 패: '아쉽지만 다음 주가 기다려져요', 무: '팽팽한 무승부' }[res]})`;
 }
 
-function resultCell(a, r) { return a > r + 1e-9 ? ['승', 'win'] : a < r - 1e-9 ? ['패', 'lose'] : ['무', '']; }
+function resultCell(w) { return w > 0 ? ['승', 'win'] : w < 0 ? ['패', 'lose'] : ['무', '']; }
 
 function scoreTable(rows, withDetail) {
   if (!rows.length) return '';
   let h = '';
   for (const r of rows.slice().reverse()) {
-    const a = mean(r.ai), b = mean(r.rand), [txt, cls] = resultCell(a, b);
+    const a = mean(r.ai), b = mean(r.rand), [txt, cls] = resultCell(r.win);
     const head = `<table><tr><td style="width:25%">${r.round}회</td><td style="width:25%">${a.toFixed(1)}</td><td style="width:25%">${b.toFixed(1)}</td><td class="${cls}" style="width:25%">${txt}</td></tr></table>`;
     if (!withDetail) { h += head; continue; }
     const hit = new Set(r.actual);
@@ -324,7 +346,7 @@ async function rewind() {
       if (rewindStop) break;
       $('#rwStatus').textContent = `${i}/${n}회 진행 중 · ${draws[t][0]}회 학습·추천...`;
       const r = await call('rewind', { t });
-      rows.push({ round: r.round, actual: r.actual, ai: r.ai, rand: r.rand });
+      rows.push({ round: r.round, actual: r.actual, ai: r.ai, rand: r.rand, ...judged(r.ai_sets, r.rand_sets, draws[t]) });
       $('#rwRows').innerHTML = scoreTable(rows, false);
       $('#rwSum').textContent = summary(rows);
     }
