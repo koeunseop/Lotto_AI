@@ -1,11 +1,11 @@
 /* 오프라인 실행용 서비스 워커: 앱 파일과 파이썬 엔진(Pyodide)을 처음 받은 뒤에는 기기에 저장해 두고 쓴다 */
-const SHELL = 'lotto-shell-v13';
+const SHELL = 'lotto-shell-v14';
 const CDN = 'lotto-cdn-v1';
 const FILES = ['./', 'index.html', 'app.js', 'worker.js', 'engine_mobile.py', 'seed_draws.json',
                'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -25,7 +25,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       caches.open(SHELL).then(async (cache) => {
         const hit = await cache.match(req, { ignoreSearch: true });
-        const fresh = fetch(req).then((res) => { if (res.ok) cache.put(req, res.clone()); return res; }).catch(() => hit);
+        const fresh = fetch(req.url, { cache: 'no-cache' }).then((res) => { if (res.ok) cache.put(req, res.clone()); return res; }).catch(() => hit);
         return hit || fresh;
       })
     );
