@@ -208,14 +208,16 @@ function weeklyLine(rows) {
   return `${r.round}회 결과: ${who} · ${decidedBy(r.aiTier, r.randTier)} (${{ 승: '승! 기분 좋은 한 주', 패: '아쉽지만 다음 주가 기다려져요', 무: '팽팽한 무승부' }[res]})`;
 }
 
-function resultCell(w) { return w > 0 ? ['승', 'win'] : w < 0 ? ['패', 'lose'] : ['무', '']; }
+function resultCell(w) { return w > 0 ? ['모델 승', 'win'] : w < 0 ? ['대항 승', 'lose'] : ['무승부', '']; }
 
 function scoreTable(rows, withDetail) {
   if (!rows.length) return '';
   let h = '';
   for (const r of rows.slice().reverse()) {
     const a = mean(r.ai), b = mean(r.rand), [txt, cls] = resultCell(r.win);
-    const head = `<table><tr><td style="width:25%">${r.round}회</td><td style="width:25%">${a.toFixed(1)}</td><td style="width:25%">${b.toFixed(1)}</td><td class="${cls}" style="width:25%">${txt}</td></tr></table>`;
+    const cell = (ms, avg) => `최고 ${Math.max(...ms)}<div class="muted">평균 ${avg.toFixed(1)}</div>`;
+    const head = `<table><tr><td style="width:22%">${r.round}회</td><td style="width:26%">${cell(r.ai, a)}</td><td style="width:26%">${cell(r.rand, b)}</td><td class="${cls}" style="width:26%">${txt}</td></tr>` +
+      `<tr><td colspan="4" class="muted" style="border-top:0;padding-top:0">${esc(decidedBy(r.aiTier, r.randTier))}</td></tr></table>`;
     if (!withDetail) { h += head; continue; }
     const hit = new Set(r.actual);
     const block = (sets, ms, names) => sets.map((s, i) =>
@@ -227,7 +229,7 @@ function scoreTable(rows, withDetail) {
       <div class="muted">대항 5세트</div>${block(r.rec.random, r.rand, r.rand.map((_, i) => `대항 ${i + 1}`))}
     </details>`;
   }
-  return '<table><tr><th style="width:25%">회차</th><th style="width:25%">모델별</th><th style="width:25%">대항</th><th style="width:25%">결과</th></tr></table>' + h;
+  return '<table><tr><th style="width:22%">회차</th><th style="width:26%">모델</th><th style="width:26%">대항</th><th style="width:26%">결과</th></tr></table>' + h;
 }
 
 /* ---------------------------------------------------------------- 화면 */
