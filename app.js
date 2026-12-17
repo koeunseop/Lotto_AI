@@ -2,7 +2,7 @@
 /* LOTTO AI 모바일: 화면·저장·채점은 여기서, 번호 선정(파이썬 엔진)은 worker.js 에서 한다 */
 
 const STORE_KEY = 'lotto.state.v1';
-const RULE = 'duel-1.2';                        // 번호 선정 규칙 버전: 다른 규칙의 기록은 성적에 섞지 않는다
+const RULE = 'duel-1.3';                        // 번호 선정 규칙 버전: 다른 규칙의 기록은 성적에 섞지 않는다
 const EXPECTED = 0.8;                       // 무작위 세트 1개의 기대 일치 개수
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -136,6 +136,9 @@ function judged(aiSets, randSets, d) {
   return { aiTier, randTier, win: judge(aiTier, randTier) };
 }
 
+/* 성적에 넣는 기록: 현재 규칙 + duel-1.2 로 이미 치른 1254회까지 */
+const counts = (round, rec) => rec.rule === RULE || (rec.rule === 'duel-1.2' && round <= 1254);
+
 function scoredRows() {
   const byRound = new Map(draws.map((d) => [d[0], d]));
   const rows = [];
@@ -143,7 +146,7 @@ function scoredRows() {
     const d = byRound.get(key);
     if (!d) continue;
     const rec = records[key];
-    if (rec.rule !== RULE) continue;
+    if (!counts(key, rec)) continue;
     const actual = d.slice(1, 7);
     rows.push({ round: key, actual, ai: matches(rec.sets, actual), rand: matches(rec.random, actual), rec, ...judged(rec.sets, rec.random, d) });
   }
@@ -268,7 +271,7 @@ function renderScore() {
   const rows = scoredRows();
   $('#sum').textContent = rows.length ? weeklyLine(rows) + '\n\n' + summary(rows) : '아직 채점된 기록이 없습니다.';
   $('#league').innerHTML = leagueHtml(rows);
-  const old = Object.keys(records).map(Number).filter((r) => records[r].rule !== RULE && r <= lastRound()).length;
+  const old = Object.keys(records).map(Number).filter((r) => !counts(r, records[r]) && r <= lastRound()).length;
   if (old) $('#sum').textContent += `
 이전 규칙으로 만든 기록 ${old}회는 성적에서 제외됩니다.`;
   const pending = Object.keys(records).map(Number).filter((r) => r > lastRound() && records[r].rule === RULE);

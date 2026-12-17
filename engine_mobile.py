@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-모바일 엔진 (PC 대결 v1.2 의 번호 선정 로직을 그대로 옮긴 것: 엑셀/화면 코드 제외)
+모바일 엔진 (PC 대결 v1.3 의 번호 선정 로직을 그대로 옮긴 것: 엑셀/화면 코드 제외)
 브라우저(Pyodide) 안에서 실행되며 app.js 가 아래 함수를 호출한다. (build_mobile_engine.py 로 만든 파일: 직접 고치지 않는다)
 """
 import itertools
@@ -393,6 +393,8 @@ class LottoEngine:
             others = np.flatnonzero(in_pool & ~np.isin(np.arange(45), prev_idx))
             # 직전 번호는 모델의 쏠림을 없애려고, 풀의 다른 번호 점수 중에서 무작위로 뽑은 값을 점수로 쓴다 (시드: 회차·모델 순번)
             score[prev_idx] = np.random.default_rng(1000 * t + rank - 1).choice(score[others], size=len(prev_idx), replace=False)
+            # 사실상 동점인 점수는 기기·코어 수에 따라 끝자리가 달라 다른 번호가 뽑힌다. 반올림해 PC 와 휴대폰이 같은 번호를 고르게 한다.
+            score = np.round(score * 1e5)
             nums = pick_best(score, np.random.default_rng(t), prev, in_pool)
             sets.append(self._decorate(rank, title, rule, nums, self._norm(Pm[key]), "확률"))      # 화면에는 모델이 낸 확률(합계 6)을 보여 준다
         return sets
